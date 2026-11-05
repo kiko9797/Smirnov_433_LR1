@@ -1,0 +1,10 @@
+*
+
+!.gitignore
+!Smirnov_433_pkm2.ioc
+
+!Core/
+Core/*
+!Core/Src/
+Core/Src/*
+!Core/Src/main.c
