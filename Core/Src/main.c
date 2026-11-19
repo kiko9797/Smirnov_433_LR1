@@ -111,7 +111,22 @@ int main(void)
   {
 
     /* USER CODE END WHILE */
+	  // Проверяем: есть ли данные в буфере 2? (head2 убежал от tail2)
+	      if (head2 != tail2) {
+	          // Берем байт из ячейки tail2 и шлем в USART1
+	          HAL_UART_Transmit(&huart1, &buf2[tail2], 1, 100);
 
+	          // Сдвигаем указатель чтения (ячейка свободна)
+	          tail2 = (tail2 + 1) % SIZE;
+	      }
+
+	      // --- ПУТЬ 2: Из USART1 (из терминала) -> В USART2 (НА ПЛАТУ) ---
+	      // Проверяем: есть ли данные в буфере 1?
+	      if (head1 != tail1) {
+	          HAL_UART_Transmit(&huart2, &buf1[tail1], 1, 100);
+	          tail1 = (tail1 + 1) % SIZE;
+	      }
+	    }
     /* USER CODE BEGIN 3 */
   }
   /* USER CODE END 3 */
