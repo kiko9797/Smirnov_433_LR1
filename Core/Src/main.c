@@ -52,7 +52,7 @@ uint8_t buf2[SIZE];
 volatile uint16_t head1 = 0, tail1 =0;
 volatile uint16_t head2 = 0, tail2 =0;
 
-uint8_t rx1,tx1;
+uint8_t rx1,rx2;
 
 
 /* USER CODE END PV */
@@ -101,7 +101,7 @@ int main(void)
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
   HAL_UART_Receive_IT(&huart1, &rx1, 1); // Запускаем прием на USART1
-   HAL_UART_Receive_IT(&huart2, &rx2, 1); // Запускаем прием на USART2
+  HAL_UART_Receive_IT(&huart2, &rx2, 1); // Запускаем прием на USART2
 
   /* USER CODE END 2 */
 
@@ -128,7 +128,7 @@ int main(void)
 	      }
 	    }
     /* USER CODE BEGIN 3 */
-  }
+
   /* USER CODE END 3 */
 }
 
