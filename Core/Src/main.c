@@ -100,7 +100,8 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_UART_Receive_IT(&huart1, &rx1, 1); // Запускаем прием на USART1
+   HAL_UART_Receive_IT(&huart2, &rx2, 1); // Запускаем прием на USART2
 
   /* USER CODE END 2 */
 
@@ -156,7 +157,29 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 
+    // 1. Если пришли данные на USART1 (из терминала)
+    if (huart->Instance == USART1) {
+        uint16_t next = (head1 + 1) % SIZE; // Считаем следующий шаг
+        if (next != tail1) {                // Если не переполнен
+            buf1[head1] = rx1;              // Записываем байт
+            head1 = next;                   // Двигаем указатель
+        }
+        // Снова включаем прием (обязательно!)
+        HAL_UART_Receive_IT(&huart1, &rx1, 1);
+    }
+
+    // 2. Если пришли данные на USART2 (с петли/платы)
+    else if (huart->Instance == USART2) {
+        uint16_t next = (head2 + 1) % SIZE;
+        if (next != tail2) {
+            buf2[head2] = rx2;              // Записываем в буфер 2
+            head2 = next;
+        }
+        HAL_UART_Receive_IT(&huart2, &rx2, 1);
+    }
+}
 /* USER CODE END 4 */
 
 /**
