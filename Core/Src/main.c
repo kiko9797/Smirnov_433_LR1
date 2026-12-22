@@ -20,7 +20,8 @@
 #include "main.h"
 #include "usart.h"
 #include "gpio.h"
-
+#include "stdbool.h"
+#include "ring_buffer.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
@@ -44,16 +45,11 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-#define SIZE 2048
 
-uint8_t buf1[SIZE];
-uint8_t buf2[SIZE];
-
-volatile uint16_t head1 = 0, tail1 =0;
-volatile uint16_t head2 = 0, tail2 =0;
+RingBuffer_t rb1;
+RingBuffer_t rb2;
 
 uint8_t rx1,rx2;
-
 
 /* USER CODE END PV */
 
@@ -100,6 +96,10 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+
+  rb_init(&rb1);
+  rb_init(&rb2);
+
   HAL_UART_Receive_IT(&huart1, &rx1, 1); // Запускаем прием на USART1
   HAL_UART_Receive_IT(&huart2, &rx2, 1); // Запускаем прием на USART2
 
@@ -107,29 +107,27 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+
   while (1)
   {
 
     /* USER CODE END WHILE */
-	  // Проверяем: есть ли данные в буфере 2? (head2 убежал от tail2)
-	      if (head2 != tail2) {
-	          // Берем байт из ячейки tail2 и шлем в USART1
-	          HAL_UART_Transmit(&huart1, &buf2[tail2], 1, 100);
 
-	          // Сдвигаем указатель чтения (ячейка свободна)
-	          tail2 = (tail2 + 1) % SIZE;
-	      }
-
-	      // --- ПУТЬ 2: Из USART1 (из терминала) -> В USART2 (НА ПЛАТУ) ---
-	      // Проверяем: есть ли данные в буфере 1?
-	      if (head1 != tail1) {
-	          HAL_UART_Transmit(&huart2, &buf1[tail1], 1, 100);
-	          tail1 = (tail1 + 1) % SIZE;
-	      }
-	    }
     /* USER CODE BEGIN 3 */
+	  // 1. Если в буфере 1 есть новые данные (прилетели в UART1 -> шлем в UART2)
+	  	  	uint8_t tx_data;
+	        if (rb_pop(&rb1, &tx_data))
+	        {
+	            HAL_UART_Transmit(&huart2, &tx_data, 1, 10);
+	        }
 
+	        // 2. Если в буфере 2 есть новые данные (прилетели в UART2 -> шлем в UART1)
+	        if (rb_pop(&rb2, &tx_data))
+	        {
+	            HAL_UART_Transmit(&huart1, &tx_data, 1, 10);
+	        }
   /* USER CODE END 3 */
+}
 }
 
 /**
@@ -172,28 +170,25 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 
-    // 1. Если пришли данные на USART1 (из терминала)
-    if (huart->Instance == USART1) {
-        uint16_t next = (head1 + 1) % SIZE; // Считаем следующий шаг
-        if (next != tail1) {                // Если не переполнен
-            buf1[head1] = rx1;              // Записываем байт
-            head1 = next;                   // Двигаем указатель
-        }
-        // Снова включаем прием (обязательно!)
-        HAL_UART_Receive_IT(&huart1, &rx1, 1);
-    }
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
-    // 2. Если пришли данные на USART2 (с петли/платы)
-    else if (huart->Instance == USART2) {
-        uint16_t next = (head2 + 1) % SIZE;
-        if (next != tail2) {
-            buf2[head2] = rx2;              // Записываем в буфер 2
-            head2 = next;
-        }
-        HAL_UART_Receive_IT(&huart2, &rx2, 1);
-    }
+{
+
+     //1. Если пришли данные на USART1 (из терминала)
+    if (huart->Instance == USART1)
+    	{
+        	rb_push(&rb1, rx1);
+        	HAL_UART_Receive_IT(&huart1, &rx1 , 1);
+
+    	}
+    	else if (huart->Instance == USART2)
+    	{
+    		rb_push(&rb2, rx2);
+    		HAL_UART_Receive_IT(&huart2, &rx2 , 1);
+    	}
+
+
 }
 /* USER CODE END 4 */
 
